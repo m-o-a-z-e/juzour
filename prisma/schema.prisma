@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  nameAr     String
+  nameEn     String
+  email      String   @unique
+  password   String
+  role       String
+  isApproved Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  studentProfile     Student?
+  parentLinks        ParentStudent[]
+  messages           ChatMessage[]
+  teacherAssignments TeacherAssignment[]
+}
+
+model Classroom {
+  id                 String              @id @default(cuid())
+  nameAr             String
+  nameEn             String
+  students           Student[]
+  subjects           ClassroomSubject[]
+  teacherAssignments TeacherAssignment[]
+  lessons            Lesson[]
+  homeworks          Homework[]
+  materials          Material[]
+  liveSessions       LiveSession[]
+  scheduleSlots      ScheduleSlot[]
+}
+
+model Student {
+  id          String    @id @default(cuid())
+  userId      String    @unique
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classroomId String
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+
+  parents      ParentStudent[]
+  attendances  Attendance[]
+  engagements  Engagement[]
+  submissions  HomeworkSubmission[]
+  liveSessions LiveSessionParticipant[]
+}
+
+model ParentStudent {
+  parentId  String
+  studentId String
+  parent    User    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student   Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([parentId, studentId])
+}
+
+model Subject {
+  id                 String              @id @default(cuid())
+  nameAr             String
+  nameEn             String
+  classrooms         ClassroomSubject[]
+  teacherAssignments TeacherAssignment[]
+  lessons            Lesson[]
+  attendances        Attendance[]
+  homeworks          Homework[]
+  materials          Material[]
+  liveSessions       LiveSession[]
+  scheduleSlots      ScheduleSlot[]
+}
+
+model ClassroomSubject {
+  classroomId String
+  subjectId   String
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([classroomId, subjectId])
+}
+
+model TeacherAssignment {
+  id          String    @id @default(cuid())
+  teacherId   String
+  classroomId String
+  subjectId   String
+  teacher     User      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, classroomId, subjectId])
+}
+
+model Lesson {
+  id          String    @id @default(cuid())
+  classroomId String
+  subjectId   String
+  titleAr     String
+  titleEn     String
+  date        String
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  subject     Subject   @relation(fields: [subjectId], references: [id])
+}
+
+model Attendance {
+  id        String  @id @default(cuid())
+  studentId String
+  subjectId String
+  date      String
+  status    String
+  student   Student @relation(fields: [studentId], references: [id])
+  subject   Subject @relation(fields: [subjectId], references: [id])
+
+  @@unique([studentId, subjectId, date])
+}
+
+model Engagement {
+  id             String  @id @default(cuid())
+  studentId      String
+  date           String
+  participation  Int
+  attention      Int
+  taskCompletion Int
+  student        Student @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, date])
+}
+
+model Homework {
+  id              String               @id @default(cuid())
+  classroomId     String
+  subjectId       String
+  titleAr         String
+  titleEn         String
+  descriptionAr   String?
+  descriptionEn   String?
+  attachmentUrl   String?
+  attachmentName  String?
+  linksJson       String?
+  questionsJson   String?
+  allowFileUpload Boolean              @default(true)
+  dueDate         String
+  maxScore        Float                @default(10.0)
+  classroom       Classroom            @relation(fields: [classroomId], references: [id])
+  subject         Subject              @relation(fields: [subjectId], references: [id])
+  submissions     HomeworkSubmission[]
+}
+
+model HomeworkSubmission {
+  id              String    @id @default(cuid())
+  homeworkId      String
+  studentId       String
+  status          String    @default("NOT_SUBMITTED")
+  answersJson     String?
+  autoScore       Float?
+  score           Float?
+  fileUrl         String?
+  teacherFeedback String?
+  submittedAt     DateTime?
+  homework        Homework  @relation(fields: [homeworkId], references: [id], onDelete: Cascade)
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([homeworkId, studentId])
+}
+
+model Material {
+  id          String    @id @default(cuid())
+  classroomId String
+  subjectId   String
+  titleAr     String
+  titleEn     String
+  type        String
+  url         String
+  createdAt   DateTime  @default(now())
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+  subject     Subject   @relation(fields: [subjectId], references: [id])
+}
+
+model LiveSession {
+  id           String                   @id @default(cuid())
+  classroomId  String
+  subjectId    String
+  titleAr      String
+  titleEn      String
+  scheduledAt  String
+  status       String                   @default("SCHEDULED")
+  roomName     String
+  classroom    Classroom                @relation(fields: [classroomId], references: [id])
+  subject      Subject                  @relation(fields: [subjectId], references: [id])
+  participants LiveSessionParticipant[]
+}
+
+model LiveSessionParticipant {
+  sessionId String
+  studentId String
+  isReady   Boolean     @default(true)
+  joinedAt  DateTime    @default(now())
+  session   LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student   Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, studentId])
+}
+
+model ScheduleSlot {
+  id          String    @id @default(cuid())
+  classroomId String
+  subjectId   String
+  dayOfWeek   String
+  startTime   String
+  endTime     String
+  teacherName String?
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  parentId   String
+  senderRole String
+  senderName String
+  content    String
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  parent     User     @relation(fields: [parentId], references: [id], onDelete: Cascade)
+}
